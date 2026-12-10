@@ -3,29 +3,36 @@ name: "Update etcd minor versions"
 
 sources:
   etcd:
-    name: "Get the three latest etcd minor tags"
+    name: "Get the two latest k3s-suffixed etcd tags from the latest five etcd minor tags"
     kind: shell
     spec:
       shell: /bin/bash
       command: |
         set -euo pipefail
-        versions="$({
+        latest_minors="$({
           curl -fsSL \
             -H 'Accept: application/vnd.github+json' \
             -H 'Authorization: Bearer {{ requiredEnv .github.token }}' \
             'https://api.github.com/repos/k3s-io/etcd/tags?per_page=100' |
             jq -r '.[].name' |
             sort -rV | awk -F. '!minor[$2]++' |
-            head -n 2
+            head -n 5
         })"
 
-        if [[ "$(printf '%s\n' "$versions" | wc -l)" -ne 2 ]]; then
-          echo "Expected two etcd minor versions, found: $versions" >&2
+        if [[ "$(printf '%s\n' "$latest_minors" | grep -cve '^$')" -ne 5 ]]; then
+          echo "Expected five etcd minor versions, found: $latest_minors" >&2
           exit 1
         fi
 
-        # Make sure the -k3s[0-9] suffix in the versions
-        if [[ "$(printf '%s\n' "$versions" ) | grep -vE '^-k3s[0-9]+$' | wc -l)" -ne 0 ]]; then
+        versions="$(printf '%s\n' "$latest_minors" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-k3s[0-9]+$' | head -n 2 || true)"
+
+        if [[ "$(printf '%s\n' "$versions" | grep -cve '^$')" -ne 2 ]]; then
+          echo "Expected two k3s-suffixed versions from latest five etcd minor tags, found: $versions (candidates: $latest_minors)" >&2
+          exit 1
+        fi
+
+        # Ensure each version is semver with a -k3sN suffix
+        if [[ "$(printf '%s\n' "$versions" | grep -vE '^v[0-9]+\.[0-9]+\.[0-9]+-k3s[0-9]+$' | wc -l)" -ne 0 ]]; then
           echo "Expected versions to have the -k3s[0-9] suffix, found: $versions" >&2
           exit 1
         fi
