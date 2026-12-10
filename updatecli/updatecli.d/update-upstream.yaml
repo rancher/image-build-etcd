@@ -3,7 +3,7 @@ name: "Update etcd minor versions"
 
 sources:
   etcd:
-    name: "Get the two latest k3s-suffixed etcd tags from the latest five etcd minor tags"
+    name: "Get the two latest k3s-suffixed etcd tags from the latest ten etcd minor tags"
     kind: shell
     spec:
       shell: /bin/bash
@@ -15,19 +15,13 @@ sources:
             -H 'Authorization: Bearer {{ requiredEnv .github.token }}' \
             'https://api.github.com/repos/k3s-io/etcd/tags?per_page=100' |
             jq -r '.[].name' |
-            sort -rV | awk -F. '!minor[$2]++' |
-            head -n 5
+            sort -rV | head -n 10
         })"
-
-        if [[ "$(printf '%s\n' "$latest_minors" | grep -cve '^$')" -ne 5 ]]; then
-          echo "Expected five etcd minor versions, found: $latest_minors" >&2
-          exit 1
-        fi
 
         versions="$(printf '%s\n' "$latest_minors" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+-k3s[0-9]+$' | head -n 2 || true)"
 
         if [[ "$(printf '%s\n' "$versions" | grep -cve '^$')" -ne 2 ]]; then
-          echo "Expected two k3s-suffixed versions from latest five etcd minor tags, found: $versions (candidates: $latest_minors)" >&2
+          echo "Expected two k3s-suffixed versions from latest etcd minor tags, found: $versions (candidates: $latest_minors)" >&2
           exit 1
         fi
 
